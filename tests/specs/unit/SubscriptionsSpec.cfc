@@ -728,6 +728,102 @@ component extends="tests.resources.ModuleIntegrationSpec" appMapping="/app" {
                 expect( result.succeeded ).toBe( 2 );
                 expect( variables.hyper ).toHaveSentCount( 2 );
             } );
+
+            it( "gets a contact by email and url encodes special characters in the endpoint key", function() {
+                variables.hyper.clearFakes().fake( {
+                    "*/v2/contacts/email:*": function( newFakeResponse, req ) {
+                        return newFakeResponse(
+                            200,
+                            "OK",
+                            serializeJSON( {
+                                "email": "first.last+promo%tag@example.com",
+                                "first_name": "Person"
+                            } )
+                        );
+                    }
+                } );
+
+                var contact = variables.client.get( "first.last+promo%tag@example.com" );
+
+                expect( contact ).toBeStruct();
+                expect( contact.email ).toBe( "first.last+promo%tag@example.com" );
+                expect( contact.first_name ).toBe( "Person" );
+                expect( variables.hyper ).toHaveSentCount( 1 );
+                expect( variables.hyper ).toHaveSentRequest( function( req ) {
+                    var requestURL = req.getUrl();
+                    return req.getMethod() == "GET"
+                    && findNoCase( "%25", requestURL )
+                    && ( findNoCase( "%2B", requestURL ) || findNoCase( "+", requestURL ) );
+                } );
+            } );
+
+            it( "gets a contact by email using the default fakes", function() {
+                var contact = variables.client.get( "person@example.com" );
+
+                expect( contact ).toBeStruct();
+                expect( variables.hyper ).toHaveSentCount( 1 );
+                expect( variables.hyper ).toHaveSentRequest( function( req ) {
+                    return req.getMethod() == "GET"
+                    && req.getUrl() == "/v2/contacts/email:#urlEncodedFormat( 'person@example.com' )#";
+                } );
+            } );
+
+            it( "returns null when getting a contact that does not exist", function() {
+                variables.hyper.clearFakes().fake( {
+                    "*/v2/contacts/email:*": function( newFakeResponse, req ) {
+                        return newFakeResponse( 404, "Not Found", "" );
+                    }
+                } );
+
+                expect( variables.client.get( "missing@example.com" ) ).toBeNull();
+                expect( variables.hyper ).toHaveSentCount( 1 );
+            } );
+
+            it( "throws when getting a contact returns an error response", function() {
+                variables.hyper.clearFakes().fake( {
+                    "*/v2/contacts/email:*": function( newFakeResponse, req ) {
+                        return newFakeResponse( 500, "Server Error", "boom" );
+                    }
+                } );
+
+                expect( function() {
+                    variables.client.get( "person@example.com" );
+                } ).toThrow( regex = "Error fetching Cordial Contact: \[500\] Server Error" );
+                expect( variables.hyper ).toHaveSentCount( 1 );
+            } );
+
+            it( "returns true when a contact exists", function() {
+                variables.hyper.clearFakes().fake( {
+                    "*/v2/contacts/email:*": function( newFakeResponse, req ) {
+                        return newFakeResponse( 200, "OK", serializeJSON( { "email": "person@example.com" } ) );
+                    }
+                } );
+
+                expect( variables.client.exists( "person@example.com" ) ).toBeTrue();
+                expect( variables.hyper ).toHaveSentCount( 1 );
+            } );
+
+            it( "returns false when a contact does not exist", function() {
+                variables.hyper.clearFakes().fake( {
+                    "*/v2/contacts/email:*": function( newFakeResponse, req ) {
+                        return newFakeResponse( 404, "Not Found", "" );
+                    }
+                } );
+
+                expect( variables.client.exists( "missing@example.com" ) ).toBeFalse();
+                expect( variables.hyper ).toHaveSentCount( 1 );
+            } );
+
+            it( "returns false when checking existence encounters an error response", function() {
+                variables.hyper.clearFakes().fake( {
+                    "*/v2/contacts/email:*": function( newFakeResponse, req ) {
+                        return newFakeResponse( 500, "Server Error", "boom" );
+                    }
+                } );
+
+                expect( variables.client.exists( "person@example.com" ) ).toBeFalse();
+                expect( variables.hyper ).toHaveSentCount( 1 );
+            } );
         } );
     }
 

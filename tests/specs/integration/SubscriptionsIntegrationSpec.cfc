@@ -87,6 +87,43 @@ component extends="tests.resources.ModuleIntegrationSpec" appMapping="/app" {
                         .len()
                 ).toBeGTE( 1 );
             } );
+
+            it( "can get a contact by email", function() {
+                if ( !hasIntegrationConfig() ) {
+                    skip( "No integration configuration found. Set CORDIAL_SDK_API_KEY, CORDIAL_SDK_BASE_URL, CORDIAL_SDK_TEST_LIST_KEY, and CORDIAL_SDK_TEST_EMAILS environment variables to run this test." );
+                    return;
+                }
+
+                var email = getTestEmails()[ 1 ];
+                var contact = variables.cordialClient.get( email );
+
+                expect( contact ).toBeStruct();
+                expect( lCase( contact.channels.email.address ) ).toBe( lCase( email ) );
+            } );
+
+            it( "returns null when getting a contact that does not exist", function() {
+                if ( !hasIntegrationConfig() ) {
+                    skip( "No integration configuration found. Set CORDIAL_SDK_API_KEY, CORDIAL_SDK_BASE_URL, CORDIAL_SDK_TEST_LIST_KEY, and CORDIAL_SDK_TEST_EMAILS environment variables to run this test." );
+                    return;
+                }
+
+                var missingEmail = "cordial-sdk-missing-#createUUID()#@example.com";
+
+                expect( variables.cordialClient.get( missingEmail ) ).toBeNull();
+            } );
+
+            it( "can check if a contact exists", function() {
+                if ( !hasIntegrationConfig() ) {
+                    skip( "No integration configuration found. Set CORDIAL_SDK_API_KEY, CORDIAL_SDK_BASE_URL, CORDIAL_SDK_TEST_LIST_KEY, and CORDIAL_SDK_TEST_EMAILS environment variables to run this test." );
+                    return;
+                }
+
+                var email = getTestEmails()[ 1 ];
+                var missingEmail = "cordial-sdk-missing-#createUUID()#@example.com";
+
+                expect( variables.cordialClient.exists( email ) ).toBeTrue();
+                expect( variables.cordialClient.exists( missingEmail ) ).toBeFalse();
+            } );
         } );
     }
 

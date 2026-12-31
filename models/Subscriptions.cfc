@@ -8,6 +8,41 @@ component singleton accessors="true" {
     property name="forceSubscribe" inject="box:setting:forceSubscribe@cordial-sdk";
     property name="hyperClient" inject="CordialHyperClient@cordial-sdk";
 
+
+    /**
+     * Get a contact by email.
+     */
+    function get(
+        required string email
+    ) {
+        var response = hyperClient
+            .new()
+            .setMethod( "GET" )
+            .setUrl( "/v2/contacts/email:#urlEncodedFormat( arguments.email )#" )
+            .send();
+        if( !response.isNotFound() && !response.isError() ) {
+            return response.json();
+        } else if ( response.isNotFound() ){
+            return javacast( "null", 0 );
+        } else {
+            throw( message="Error fetching Cordial Contact: [#response.getStatusCode()#] #response.getStatusText()#", extendedInfo=response.getData() );
+        }
+    }
+
+    /**
+     * Check if a contact exists by email.
+     */
+    function exists(
+        required string email
+    ) {
+        try {
+            var contact = get( email=arguments.email );
+            return !isNull( contact );
+        } catch( any e ){
+            return false;
+        }
+    }
+
     /**
      * Create subscriptions for one list and many subscribers.
      */
